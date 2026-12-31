@@ -1,45 +1,97 @@
-/* eslint-disable react-hooks/set-state-in-effect */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from "react";
 import type { Project } from "../types";
 import { Loader2Icon } from "lucide-react";
-import ProjectCard from "../components/ProjectCard";
 import api from "../configs/axios";
-import toast from "react-hot-toast";
+import examples from "../data/community.json";
 
-/**
- * Community Page Component
- * 
- * A public gallery showcasing AI projects that users have chosen to publish.
- * Fetches all published projects from the backend and displays them using common ProjectCards.
- */
+type GalleryItem = Pick<Project,
+  "productName" | "aspectRatio" | "generatedImage" | "generatedVideo" |
+  "productDescription" | "updatedAt"
+> & Partial<Pick<Project, "id" | "createdAt">>;
+
+function CommunityCard({ project }: { project: GalleryItem }) {
+  const { productName, generatedImage, generatedVideo, aspectRatio } = project;
+  const [videoFailed, setVideoFailed] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  const showVideo = generatedVideo && !videoFailed;
+
+  return (
+    <article className="overflow-hidden rounded-xl border border-white/10 bg-white/5">
+      <div className={`bg-black grid place-items-center ${aspectRatio === "9:16" ? "aspect-[9/16]" : "aspect-video"}`}>
+        {showVideo ? (
+          <video
+            aria-label={productName}
+            className="w-full h-full object-contain"
+            src={generatedVideo}
+            poster={generatedImage}
+            controls
+            playsInline
+            preload="none"
+            onError={() => setVideoFailed(true)}
+          />
+        ) : generatedImage && !imageFailed ? (
+          <img
+            className="w-full h-full object-contain"
+            src={generatedImage}
+            alt={productName}
+            loading="lazy"
+            onError={() => setImageFailed(true)}
+          />
+        ) : (
+          <p className="text-gray-400">Preview unavailable</p>
+        )}
+      </div>
+      <div className="p-4 space-y-2">
+        <div className="flex items-center justify-between gap-3">
+          <h3 className="text-lg font-semibold">{productName}</h3>
+          <span className="text-xs text-gray-300">{aspectRatio}</span>
+        </div>
+        {generatedImage && !imageFailed && (
+          <a className="text-sm text-indigo-300 hover:underline" href={generatedImage}
+             target="_blank" rel="noopener noreferrer">View image</a>
+        )}
+        {videoFailed && <p role="status">Video unavailable</p>}
+        {project.productDescription && <p>{project.productDescription}</p>}
+        {project.createdAt && (
+          <p className="text-xs text-gray-400">Created {new Date(project.createdAt).toLocaleString()}</p>
+        )}
+        {project.updatedAt && (
+          <p className="text-xs text-gray-400">Updated {new Date(project.updatedAt).toLocaleString()}</p>
+        )}
+      </div>
+    </article>
+  );
+}
+
 const Community = () => {
-
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const fetchProjects = async () => {
-    try {
-      const { data } = await api.get('/api/project/published')
-      setProjects(data.projects)
-      setLoading(false)
-    } catch (error: any) {
-      toast.error(error?.response?.data?.message || error.message);
-      console.log(error);
-    }
-  }
+  const [projects, setProjects] = useState<Project[] | null>(null);
 
   useEffect(() => {
-    fetchProjects()
-  }, [])
+    const controller = new AbortController();
+    api.get<{ projects: Project[] }>("/api/project/published", {
+      signal: controller.signal,
+      timeout: 6000,
+    }).then(({ data }) => {
+      if (!controller.signal.aborted) {
+        setProjects(Array.isArray(data?.projects)
+          ? data.projects.filter(p => p?.isPublished && (p.generatedImage || p.generatedVideo))
+          : []);
+      }
+    }).catch(() => {
+      if (!controller.signal.aborted) setProjects([]);
+    });
+    return () => controller.abort();
+  }, []);
 
-  if (loading) {
+  if (!projects) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <Loader2Icon className="size-7 animate-spin text-indigo-400" />
       </div>
     );
   }
+
+  const items: GalleryItem[] = projects.length ? projects : examples;
 
   return (
     <div className="min-h-screen text-white p-6 md:p-12 my-28">
@@ -49,32 +101,18 @@ const Community = () => {
             Community
           </h1>
           <p className="text-gray-400">
-            See what others are creating with UGC Flow
+            {projects.length ? "See what others are creating with UGC Flow" : "Featured examples from the community"}
           </p>
         </header>
 
-        {/* Projects Grid */}
-        {projects.length > 0 ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {projects.map((project) => (
-              <ProjectCard
-                key={project.id}
-                gen={project}
-                setGenerations={setProjects}
-                forCommunity={true}
-              />
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-20 bg-white/5 rounded-xl border border-white/10">
-            <h3 className="text-xl font-medium mb-2">
-              No published projects yet
-            </h3>
-            <p className="text-gray-400">
-              Be the first to publish your generation!
-            </p>
-          </div>
-        )}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 items-start">
+          {items.map(project => (
+            <CommunityCard
+              key={project.id ?? project.generatedImage}
+              project={project}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );

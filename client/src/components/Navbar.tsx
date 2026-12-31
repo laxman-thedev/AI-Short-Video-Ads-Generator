@@ -55,7 +55,10 @@ export default function Navbar() {
     // Refresh credits whenever the user logs in or navigation occurs
     useEffect(() => {
         if (user) {
-            (async ()=> await getUserCredits())();
+            const refresh = () => void getUserCredits();
+            refresh();
+            window.addEventListener("creditsChanged", refresh);
+            return () => window.removeEventListener("creditsChanged", refresh);
         }
     }, [user, pathname])
 

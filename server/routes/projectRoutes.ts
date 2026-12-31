@@ -13,16 +13,19 @@
 import express from 'express'
 import { protect } from '../middlewares/auth.js'
 import { createProject, createVideo, deleteProject, getAllPublishedProjects } from '../controllers/projectController.js'
+import { getDemoMode } from '../controllers/demoController.js'
 import upload from '../configs/multer.js'
 
 const projectRouter = express.Router()
+
+projectRouter.get('/demo', getDemoMode)
 
 /**
  * @route   POST /api/project/create
  * @desc    Create project and generate AI image from uploaded samples
  * @access  Private (Cost: 5 credits)
  */
-projectRouter.post('/create', upload.array('images', 2), protect, createProject)
+projectRouter.post('/create', protect, upload.array('images', 2), createProject)
 
 /**
  * @route   POST /api/project/video

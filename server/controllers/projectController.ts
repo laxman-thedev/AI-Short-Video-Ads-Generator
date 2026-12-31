@@ -23,7 +23,8 @@ import { v2 as cloudinary } from 'cloudinary'
 import { GenerateContentConfig, HarmBlockThreshold, HarmCategory } from "@google/genai";
 import fs from 'fs';
 import path from "path";
-import ai from "../configs/ai.js";
+import { demoMode } from "../configs/demo.js";
+import { createDemoImage, createDemoVideo } from "./demoController.js";
 import axios from "axios";
 import { checkAndResetDailyCredits } from "../middlewares/dailyCredits.js";
 import os from "os";
@@ -55,6 +56,10 @@ const loadImage = (path: string, mimeType: string) => {
  * 8. Refund credits if generation fails at any step.
  */
 export const createProject = async (req: Request, res: Response) => {
+  if (demoMode) return createDemoImage(req, res);
+  if (req.body?.demoMode === 'true') {
+    return res.status(409).json({ message: 'Demo Mode has changed. Refresh before generating.' });
+  }
 
   let tempProjectId: string;
   const { userId } = req.auth();
@@ -116,6 +121,7 @@ export const createProject = async (req: Request, res: Response) => {
     tempProjectId = project.id;
 
     // Stage 3: AI Image Generation with Gemini
+    const { default: ai } = await import("../configs/ai.js");
     const model = "gemini-2.5-flash-image";
     const generationConfig: GenerateContentConfig = {
       maxOutputTokens: 32768,
@@ -263,6 +269,10 @@ export const createProject = async (req: Request, res: Response) => {
  * 8. Cleanup local files and update database.
  */
 export const createVideo = async (req: Request, res: Response) => {
+  if (demoMode) return createDemoVideo(req, res);
+  if (req.body?.demoMode === 'true') {
+    return res.status(409).json({ message: 'Demo Mode has changed. Refresh before generating.' });
+  }
   const { userId } = req.auth();
   const { projectId } = req.body;
   const COST = 10;
@@ -346,6 +356,7 @@ export const createVideo = async (req: Request, res: Response) => {
       Duration: short, engaging, scroll-stopping.
       `;
 
+    const { default: ai } = await import("../configs/ai.js");
     const model = "veo-3.1-generate-preview";
 
     // Prepare image for Veo model

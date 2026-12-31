@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { sampleFile, useDemoMode } from "../hooks/useDemoMode";
 import Title from "../components/Title";
 import UploadZone from "../components/UploadZone";
 import {
@@ -30,6 +31,9 @@ const Generator = () => {
   const { getToken } = useAuth()
   const navigate = useNavigate()
 
+  const { mode, failed } = useDemoMode();
+  const [loadingSample, setLoadingSample] = useState(false);
+
   // Form state
   const [name, setName] = useState("");
   const [productName, setProductName] = useState("");
@@ -40,6 +44,27 @@ const Generator = () => {
   const [userPrompt, setUserPrompt] = useState("");
   const [isGenerating, setIsGenerating] = useState(false);
   const [error, setError] = useState("");
+
+  const loadSample = async (id: string) => {
+    const sample = mode?.samples.find(item => item.id === id);
+    if (!sample) return;
+    setLoadingSample(true);
+    setError("");
+    try {
+      const [product, model] = await Promise.all([
+        sampleFile(sample.productUrl), sampleFile(sample.modelUrl)
+      ]);
+      setProductImage(product);
+      setModelImage(model);
+      setAspectRatio(sample.aspectRatio);
+      setProductName(sample.productName);
+      setName(current => current || "Demo project");
+    } catch {
+      setError("Could not load the sample images. Please retry.");
+    } finally {
+      setLoadingSample(false);
+    }
+  };
 
   /**
    * Handles local file selection and updates corresponding state.
@@ -60,6 +85,8 @@ const Generator = () => {
    */
   const handleGenerate = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (!mode || loadingSample || isGenerating) return;
+    setError("");
     if (!user) return toast('please login to generate')
     
     // Validation: Ensure all required fields and images are present
@@ -75,6 +102,7 @@ const Generator = () => {
     try {
       setIsGenerating(true);
       const formData = new FormData();
+      if (mode.enabled) formData.append('demoMode', 'true')
       formData.append('name', name)
       formData.append('productName', productName)
       formData.append('productDescription', productDescription)
@@ -90,7 +118,7 @@ const Generator = () => {
         headers: { Authorization: `Bearer ${token}` } 
       })
 
-      toast.success(data.message)
+      toast.success(data.message || "Image generated")
       // Navigate to the result page to monitor generation progress
       navigate('/result/' + data.projectId)
 
@@ -110,6 +138,26 @@ const Generator = () => {
           heading="Create In-Context Image"
           description="Upload your model and product images to generate stunning UGC, short-form videos and social media posts"
         />
+
+        {failed && <p role="alert">Could not check generation mode. Refresh to retry.</p>}
+        {mode?.enabled && (
+          <div className="mb-5 rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-sm">
+            <strong>Demo Mode</strong> · Pre-generated results. Prompts do not change the output.
+            <p className="my-2">Choose a sample or upload the exact same pair and ratio. Image costs 5 credits, video costs 10.</p>
+            <select
+              aria-label="Load demo sample"
+              className="rounded-lg bg-gray-900 p-2"
+              value=""
+              disabled={loadingSample || isGenerating}
+              onChange={e => loadSample(e.target.value)}
+            >
+              <option disabled value="">{loadingSample ? "Loading images…" : "Load a sample pair"}</option>
+              {mode.samples.map(sample => (
+                <option key={sample.id} value={sample.id}>{sample.productName} ({sample.aspectRatio})</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         {error && (
           <p className="text-red-400 text-sm mb-4 text-center">{error}</p>
@@ -202,7 +250,7 @@ const Generator = () => {
         </div>
 
         <div className="flex justify-center mt-10">
-          <PrimaryButton disabled={isGenerating} className="px-10 py-3">
+          <PrimaryButton disabled={!mode || loadingSample || isGenerating} className="px-10 py-3">
             {isGenerating ? (
               <div className="flex items-center gap-2">
                 <Loader2Icon className="size-5 animate-spin" />

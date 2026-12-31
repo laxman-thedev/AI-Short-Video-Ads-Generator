@@ -12,6 +12,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { GhostButton, PrimaryButton } from "../components/Buttons";
 import type { Project } from "../types";
 import { useAuth, useUser } from "@clerk/clerk-react";
+import { useDemoMode } from "../hooks/useDemoMode";
 import api from "../configs/axios";
 import toast from "react-hot-toast";
 
@@ -23,12 +24,14 @@ import toast from "react-hot-toast";
  * Allows users to download results and trigger high-quality AI video generation from the generated image.
  */
 const Result = () => {
+  const { mode, failed } = useDemoMode();
   const { projectId } = useParams();
   const { getToken } = useAuth()
   const { user, isLoaded } = useUser()
   const navigate = useNavigate()
 
   const [project, setProjectData] = useState<Project>({} as Project);
+  const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isGenerating, setIsGenerating] = useState(false);
 
@@ -46,27 +49,30 @@ const Result = () => {
       setLoading(false)
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error.message);
-      console.log(error);
+      setLoading(false);
     }
   }
 
   /**
-   * Requestst the backend to generate an AI video based on the existing generated image.
+   * Requests the backend to generate an AI video based on the existing generated image.
    */
   const handleGenerateVideo = async () => {
-    setIsGenerating(true)
+    if (!mode || submitting || isGenerating) return;
+    setSubmitting(true)
     try {
       const token = await getToken();
-      const { data } = await api.post('api/project/video', { projectId }, {
+      const { data } = await api.post('api/project/video', { projectId, demoMode: String(mode.enabled) }, {
         headers: { Authorization: `Bearer ${token}` }
       })
       setProjectData(prev => ({ ...prev, generatedVideo: data.videoUrl, isGenerating: false }))
       toast.success(data.message);
-      setIsGenerating(false);
+      window.dispatchEvent(new Event("creditsChanged"));
 
     } catch (error: any) {
       toast.error(error?.response?.data?.message || error.message);
-      console.log(error);
+      await fetchProjectData();
+    } finally {
+      setSubmitting(false);
     }
   }
 
@@ -99,6 +105,8 @@ const Result = () => {
     <div className="h-screen w-full items-center justify-center" >
       <Loader2Icon className="animate-spin text-indigo size-9" />
     </div>
+  ) : !project.id ? (
+    <p role="alert" className="mt-32 text-center">Could not load this project. Refresh to retry.</p>
   ) : (
     <div className="min-h-screen text-white p-6 md:p-12 mt-20" >
       <div className="max-w-6xl mx-auto" >
@@ -109,6 +117,13 @@ const Result = () => {
             <p className="max-sm:hidden" >New Generation</p>
           </Link>
         </header>
+
+        {failed && <p role="alert">Could not check generation mode. Refresh to retry.</p>}
+        {mode?.enabled && (
+          <p className="mb-5 text-sm text-indigo-300">
+            <strong>Demo Mode</strong> · Pre-generated video for supported samples only (10 credits).
+          </p>
+        )}
 
         {/*grid layout */}
         <div className="grid lg:grid-cols-3 gap-8">
@@ -159,9 +174,9 @@ const Result = () => {
               <h3 className="text-xl font-semibold mb-2" >Video Magic</h3>
               <p className="text-gray-400 text-sm mb-6" >Turn this static image into a dynamic video for social media.</p>
               {!project.generatedVideo ? (
-                <PrimaryButton onClick={handleGenerateVideo} disabled={isGenerating} className="w-full" >
-                  {isGenerating ? (
-                    <>Generating Video...</>
+                <PrimaryButton onClick={handleGenerateVideo} disabled={!mode || submitting || isGenerating || !project.generatedImage} className="w-full" >
+                  {submitting || isGenerating ? (
+                    <><Loader2Icon className="size-4 animate-spin" />Generating Video...</>
                   ) : (
                     <><SparkleIcon className="size-4" />Generate Video</>
                   )}
@@ -169,7 +184,7 @@ const Result = () => {
                 </PrimaryButton>
               ) : (
                 <div className="p-3 bg-green-500/10 border border-green-500/20
-            rounded-xl text-green-400 text-center text-sm font-medium">video Genearted Successfully</div>
+            rounded-xl text-green-400 text-center text-sm font-medium">Video generated successfully</div>
               )}
             </div>
           </div>

@@ -24,7 +24,7 @@ import toast from "react-hot-toast";
  * Allows users to download results and trigger high-quality AI video generation from the generated image.
  */
 const Result = () => {
-  const { mode, failed } = useDemoMode();
+  const { mode, modeError, livePreview } = useDemoMode();
   const { projectId } = useParams();
   const { getToken } = useAuth()
   const { user, isLoaded } = useUser()
@@ -118,7 +118,12 @@ const Result = () => {
           </Link>
         </header>
 
-        {failed && <p role="alert">Could not check generation mode. Refresh to retry.</p>}
+        {modeError && <p role="alert">{modeError}</p>}
+        {livePreview && (
+          <p role="alert" className="mb-4 text-amber-300">
+            Demo Mode is off. Generation uses live AI. Set DEMO_MODE=true on the preview server and redeploy to use samples.
+          </p>
+        )}
         {mode?.enabled && (
           <p className="mb-5 text-sm text-indigo-300">
             <strong>Demo Mode</strong> · Pre-generated video for supported samples only (10 credits).

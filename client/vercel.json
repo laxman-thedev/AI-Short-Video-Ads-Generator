@@ -1,6 +1,11 @@
 {
     "rewrites": [
         {
+            "source": "/api/:path*",
+            "has": [{ "type": "host", "value": "ai-short-video-ads-generat-git-d77100-laxmans-projects-45dbf65c.vercel.app" }],
+            "destination": "https://ai-short-video-ads-generat-git-9bb58b-laxmans-projects-45dbf65c.vercel.app/api/:path*"
+        },
+        {
             "source": "/(.*)",
             "destination": "/"
         }

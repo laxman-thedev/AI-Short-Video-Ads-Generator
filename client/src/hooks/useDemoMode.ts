@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import api from "../configs/axios";
+import api, { isDemoPreview } from "../configs/axios";
 
 type Sample = {
   id: string;
@@ -13,24 +13,30 @@ type Mode = { enabled: boolean; samples: Sample[] };
 
 export function useDemoMode() {
   const [mode, setMode] = useState<Mode | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const controller = new AbortController();
-    api.get<Mode>("/api/project/demo", { signal: controller.signal, timeout: 8000 })
+    api.get<Mode>("/api/project/demo", { signal: controller.signal, timeout: 15000 })
       .then(({ data }) => {
         if (typeof data?.enabled !== "boolean" || !Array.isArray(data.samples)) {
           throw new Error("Invalid generation mode");
         }
-        setMode(data);
+        if (!controller.signal.aborted) setMode(data);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+      .catch((reason) => {
+        if (controller.signal.aborted) return;
+        const status = reason.response?.status;
+        setError(status === 404
+          ? "This backend is missing the demo endpoint. Check the deployment and API URL."
+          : isDemoPreview
+            ? "Could not reach the preview API. Sign in to Vercel and refresh this page."
+            : "Could not reach the generation API. Check the server and refresh.");
       });
     return () => controller.abort();
   }, []);
 
-  return { mode, failed };
+  return { mode, modeError: error, livePreview: isDemoPreview && mode?.enabled === false };
 }
 
 export async function sampleFile(url: string) {

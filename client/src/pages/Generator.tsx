@@ -31,7 +31,7 @@ const Generator = () => {
   const { getToken } = useAuth()
   const navigate = useNavigate()
 
-  const { mode, failed } = useDemoMode();
+  const { mode, modeError, livePreview } = useDemoMode();
   const [loadingSample, setLoadingSample] = useState(false);
 
   // Form state
@@ -139,7 +139,12 @@ const Generator = () => {
           description="Upload your model and product images to generate stunning UGC, short-form videos and social media posts"
         />
 
-        {failed && <p role="alert">Could not check generation mode. Refresh to retry.</p>}
+        {modeError && <p role="alert">{modeError}</p>}
+        {livePreview && (
+          <p role="alert" className="mb-4 text-amber-300">
+            Demo Mode is off. Generation uses live AI. Set DEMO_MODE=true on the preview server and redeploy to use samples.
+          </p>
+        )}
         {mode?.enabled && (
           <div className="mb-5 rounded-xl border border-indigo-400/30 bg-indigo-500/10 p-4 text-sm">
             <strong>Demo Mode</strong> · Pre-generated results. Prompts do not change the output.

@@ -27,13 +27,13 @@ export default function Hero() {
         "https://images.unsplash.com/photo-1517048676732-d65bc937f952?q=80&w=100",
     ];
 
-    const trustedLogosText = [
-        "Adobe",
-        "Figma",
-        "Canva",
-        "Shopify",
-        "Webflow",
-    ];
+    // const trustedLogosText = [
+    //     "Adobe",
+    //     "Figma",
+    //     "Canva",
+    //     "Shopify",
+    //     "Webflow",
+    // ];
 
     return (
         <>
@@ -196,7 +196,7 @@ export default function Hero() {
                                         <span className="relative inline-flex size-2 rounded-full bg-green-500" />
                                     </div>
 
-                                    +20 generated ads
+                                    +50 generated ads
                                 </div>
                             </div>
                         </motion.div>
@@ -206,7 +206,7 @@ export default function Hero() {
             </section>
 
             {/* LOGO MARQUEE */}
-            <section className="border-y border-white/10 bg-white/5">
+            {/* <section className="border-y border-white/10 bg-white/5">
                 <div className="max-w-6xl mx-auto px-6">
                     <div className="w-full overflow-hidden py-6">
                         <div className="flex gap-14 items-center justify-center animate-marquee whitespace-nowrap">
@@ -221,7 +221,7 @@ export default function Hero() {
                         </div>
                     </div>
                 </div>
-            </section>
+            </section> */}
         </>
     );
 }

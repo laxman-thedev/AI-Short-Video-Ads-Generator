@@ -20,9 +20,10 @@ const hash = async (file: Express.Multer.File) =>
 // The project is visible while processing. Only commit a charge together with a usable result.
 async function finish(userId: string, id: string, kind: 'image' | 'video', url: string, cost: number, res: Response) {
   try {
+    const readyAt = Date.now() + (kind === 'image' ? 5500 : 11000);
     const media = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(5000) });
     if (!media.ok || !media.headers.get('content-type')?.startsWith(kind + '/')) throw new Error('Invalid demo media');
-    await delay(kind === 'image' ? 5500 : 11000);
+    await delay(Math.max(0, readyAt - Date.now()));
 
     await prisma.$transaction(async tx => {
       const debit = await tx.user.updateMany({
